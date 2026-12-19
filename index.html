@@ -1,0 +1,1242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;font:14px system-ui,sans-serif}
+[hidden]{display:none!important}
+img{max-width:100%}
+</style>
+<title>Shadow</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a1119" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef2f6" media="(prefers-color-scheme: light)">
+<meta name="description" content="Shadow: a personal guardian assistant with a drone ring simulator.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shadow">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: soft ambient glow behind one column; floating glass header with the kill switch; hero orb with a pipeline line; floating pill tab bar. */
+:root {
+  --bg: #eef2f6; --surface: #ffffff; --surface-2: #e7edf3; --fg: #111c27; --muted: #566879; --line: #d2dce6;
+  --accent: #1a6fc4; --accent-2: #0d8a8a; --accent-fg: #ffffff; --ok: #16794c; --warn: #8f5d0e; --danger: #c0372a; --on-sem: #ffffff;
+  --glass: rgba(255, 255, 255, 0.9); --shadow: 0 1px 2px rgba(16, 32, 48, 0.06), 0 10px 28px rgba(16, 32, 48, 0.09); --amb: 0.4;
+  --grad: linear-gradient(135deg, var(--accent), var(--accent-2));
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1); --spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+  --font-d: 'Space Grotesk', system-ui, sans-serif;
+  --font-b: 'Inter', system-ui, sans-serif;
+  --font-m: 'JetBrains Mono', ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a1119; --surface: #121e2b; --surface-2: #192a3a; --fg: #e8eff6; --muted: #8fa4b8; --line: #25384a;
+    --accent: #5cb6f2; --accent-2: #4fe0cf; --accent-fg: #04202f; --ok: #4cc38a; --warn: #e3a43a; --danger: #f0685a; --on-sem: #07121a;
+    --glass: rgba(18, 30, 43, 0.9); --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.38); --amb: 0.6; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0a1119; --surface: #121e2b; --surface-2: #192a3a; --fg: #e8eff6; --muted: #8fa4b8; --line: #25384a;
+  --accent: #5cb6f2; --accent-2: #4fe0cf; --accent-fg: #04202f; --ok: #4cc38a; --warn: #e3a43a; --danger: #f0685a; --on-sem: #07121a;
+  --glass: rgba(18, 30, 43, 0.9); --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.38); --amb: 0.6; color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 15px/1.5 var(--font-b);
+  padding-block: 0 116px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+h1, h2, h3 { font-family: var(--font-d); margin: 0; text-wrap: balance; }
+h2 { font-size: 1.3rem; letter-spacing: -0.015em; }
+h3 { font-size: 1rem; }
+p { margin: 0; }
+ul, ol { margin: 0; }
+.muted { color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: var(--amb); }
+.ambient i { position: absolute; width: 72vmax; height: 72vmax; border-radius: 50%; filter: blur(56px); will-change: transform; }
+.ambient i:nth-child(1) { left: -28vmax; top: -34vmax; background: radial-gradient(circle, var(--accent), transparent 62%); animation: drift1 24s ease-in-out infinite alternate; }
+.ambient i:nth-child(2) { right: -34vmax; bottom: -30vmax; background: radial-gradient(circle, var(--accent-2), transparent 62%); animation: drift2 30s ease-in-out infinite alternate; }
+
+.top { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 20; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; background: var(--glass); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); }
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.morb { position: relative; width: 26px; height: 26px; flex: none; }
+.morb i { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed var(--accent); animation: spin 8s linear infinite; }
+.morb b { position: absolute; inset: 7px; border-radius: 50%; background: var(--grad); animation: breathe 3s ease-in-out infinite; }
+.halted .morb i { border-color: var(--danger); animation-play-state: paused; }
+.halted .morb b { background: var(--danger); animation: none; }
+.name { font: 700 1.25rem var(--font-d); letter-spacing: -0.02em; }
+.pill { flex: none; width: 10px; height: 10px; padding: 0; border-radius: 50%; background: var(--ok); font-size: 0; color: transparent; overflow: hidden; transition: background 0.3s; }
+.pill.live { background: var(--accent); animation: dotpulse 1.6s ease-out infinite; }
+.pill.halt { background: var(--danger); }
+.hactions { display: flex; align-items: center; gap: 6px; flex: none; }
+.iconbtn { display: grid; place-items: center; font: 600 0.72rem var(--font-m); min-height: 40px; min-width: 40px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); cursor: pointer; }
+.iconbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.kill { position: relative; font: 700 0.85rem var(--font-d); letter-spacing: 0.02em; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--danger); background: var(--danger); color: var(--on-sem); cursor: pointer; transition: transform 0.15s var(--ease), background 0.3s, color 0.3s; animation: killglow 3.2s ease-out infinite; }
+.kill:active { transform: scale(0.95); }
+.kill.rearm { background: transparent; color: var(--danger); animation: none; }
+
+.view { display: flex; flex-direction: column; gap: 14px; padding-block: 16px; }
+.view.enter > * { animation: rise 0.55s var(--ease) backwards; }
+.view.enter > *:nth-child(2) { animation-delay: 0.05s; } .view.enter > *:nth-child(3) { animation-delay: 0.1s; }
+.view.enter > *:nth-child(4) { animation-delay: 0.15s; } .view.enter > *:nth-child(5) { animation-delay: 0.2s; }
+.view.enter > *:nth-child(6) { animation-delay: 0.25s; } .view.enter > *:nth-child(7) { animation-delay: 0.3s; }
+.view.enter > *:nth-child(n+8) { animation-delay: 0.35s; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.row.center { justify-content: center; }
+.row-between { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.intro { display: flex; flex-direction: column; gap: 4px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; box-shadow: var(--shadow); }
+.cardhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tag { font: 600 0.64rem var(--font-m); text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); white-space: nowrap; }
+
+.hero { align-items: center; text-align: center; gap: 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface) 70%); }
+.orbwrap { display: grid; place-items: center; padding: 8px 0 2px; }
+.herotext { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.herotext h2 { font-size: 1.55rem; }
+.loopline { min-height: 3em; max-width: 34ch; color: var(--muted); overflow-wrap: anywhere; }
+
+.orb { --ca: var(--accent); --cb: var(--accent-2); position: relative; width: 128px; height: 128px; }
+.orb i { position: absolute; border-radius: 50%; }
+.orb .r1 { inset: 0; border: 2px solid transparent; border-top-color: var(--ca); border-right-color: color-mix(in srgb, var(--ca) 40%, transparent); animation: spin 5s linear infinite; }
+.orb .r2 { inset: 14px; border: 2px dashed color-mix(in srgb, var(--cb) 70%, transparent); animation: spin 9s linear infinite reverse; }
+.orb .r3 { inset: 28px; border: 1.5px solid color-mix(in srgb, var(--ca) 35%, transparent); animation: breathe 4s ease-in-out infinite; }
+.orb .core { position: absolute; inset: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--ca), var(--cb)); box-shadow: 0 0 34px color-mix(in srgb, var(--ca) 60%, transparent); animation: breathe 3.2s ease-in-out infinite; transition: background 0.4s; }
+.orb[data-state="watch"] .r1 { animation-duration: 2.2s; }
+.orb[data-state="think"] .r1 { animation-duration: 1.1s; } .orb[data-state="think"] .r2 { animation-duration: 2.2s; } .orb[data-state="think"] .core { animation-duration: 0.9s; }
+.orb[data-state="decide"] .r2 { animation-duration: 1.6s; } .orb[data-state="decide"] .core { animation-duration: 1.2s; }
+.orb[data-state="act"] .core { animation: pulse 0.55s ease-out infinite; } .orb[data-state="act"] .r1 { animation-duration: 0.9s; }
+.orb[data-state="log"] .core { animation-duration: 1.6s; }
+.orb[data-state="wait"] { --ca: var(--warn); --cb: var(--warn); } .orb[data-state="wait"] .r1 { animation-duration: 3s; }
+.orb[data-state="halt"] { --ca: var(--danger); --cb: var(--danger); }
+.orb[data-state="halt"] .r1, .orb[data-state="halt"] .r2 { animation-play-state: paused; } .orb[data-state="halt"] .core { animation: none; box-shadow: 0 0 14px color-mix(in srgb, var(--danger) 50%, transparent); }
+
+.stages { --p: 0; position: relative; list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; margin-top: 4px; }
+.stages::before, .stages::after { content: ""; position: absolute; top: 4px; left: 10%; right: 10%; height: 2px; border-radius: 1px; }
+.stages::before { background: var(--line); }
+.stages::after { background: var(--grad); transform: scaleX(var(--p)); transform-origin: left; transition: transform 0.5s var(--ease); }
+.stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; font: 600 0.64rem var(--font-m); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); transition: color 0.3s; }
+.stage::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); position: relative; z-index: 1; transition: background 0.3s, border-color 0.3s, transform 0.35s var(--spring); }
+.stage.done::before { background: var(--accent); border-color: var(--accent); }
+.stage.done { color: var(--fg); }
+.stage.on { color: var(--accent); }
+.stage.on::before { background: var(--accent); border-color: var(--accent); transform: scale(1.4); animation: dotpulse 1.2s ease-out infinite; }
+
+.btn { font: 600 0.9rem var(--font-b); padding: 10px 16px; min-height: 46px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); cursor: pointer; transition: transform 0.15s var(--ease), filter 0.2s; }
+.btn:active, .chip:active, .segbtn:active { transform: scale(0.96); }
+.btn.primary { background: var(--grad); color: var(--accent-fg); border-color: transparent; box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent); }
+.btn.small { min-height: 38px; padding: 6px 13px; }
+.btn:disabled, .chip:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font: 500 0.82rem var(--font-b); padding: 7px 13px; min-height: 38px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; transition: transform 0.15s var(--ease), background 0.25s, color 0.25s; }
+.chip[aria-pressed="true"] { background: var(--grad); color: var(--accent-fg); border-color: transparent; }
+.check { display: inline-flex; align-items: center; gap: 10px; min-height: 38px; font-weight: 500; }
+.check input { appearance: none; -webkit-appearance: none; flex: none; margin: 0; width: 46px; height: 28px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); position: relative; cursor: pointer; transition: background 0.25s, border-color 0.25s; }
+.check input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: transform 0.3s var(--spring), background 0.25s; }
+.check input:checked { background: var(--grad); border-color: transparent; }
+.check input:checked::before { transform: translateX(18px); background: #fff; }
+.check input:disabled { opacity: 0.5; cursor: not-allowed; }
+input[type="text"], input[type="number"], textarea { font: 16px var(--font-b); width: 100%; min-width: 0; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; transition: border-color 0.2s, box-shadow 0.2s; }
+input[type="text"]:focus, input[type="number"]:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+textarea { resize: vertical; line-height: 1.5; }
+.composer { display: flex; gap: 8px; }
+.approval { border-color: var(--warn); background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 9%, var(--surface)), var(--surface)); animation: pop 0.5s var(--spring) backwards; }
+.approval h3 { color: var(--warn); }
+
+.feed { list-style: none; padding: 0; display: flex; flex-direction: column; }
+.msg { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); animation: msgIn 0.5s var(--ease) backwards; }
+.msg .who { font: 600 0.66rem var(--font-m); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding-top: 4px; overflow-wrap: anywhere; }
+.msg.shadow .who { color: var(--accent); } .msg.action .who { color: var(--ok); } .msg.watch .who, .msg.ask .who { color: var(--warn); }
+.msg .txt { overflow-wrap: anywhere; border-radius: 8px; }
+.msg.fresh .txt { animation: hl 2s ease-out; }
+
+.toolhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.seg { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 3px; background: var(--surface-2); border-radius: 15px; }
+.seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 12px; transition: transform 0.4s var(--spring), background 0.3s; }
+.seg[data-tier="auto"] .thumb { transform: translateX(0); background: var(--ok); }
+.seg[data-tier="ask"] .thumb { transform: translateX(100%); background: var(--warn); }
+.seg[data-tier="never"] .thumb { transform: translateX(200%); background: var(--danger); }
+.segbtn { position: relative; z-index: 1; font: 600 0.85rem var(--font-b); min-height: 42px; background: transparent; color: var(--muted); border: 0; border-radius: 12px; cursor: pointer; transition: color 0.3s, transform 0.15s var(--ease); }
+.seg[data-tier="auto"] .segbtn.auto, .seg[data-tier="ask"] .segbtn.ask, .seg[data-tier="never"] .segbtn.never { color: var(--on-sem); }
+.tool { transition: opacity 0.3s; }
+.tool.off { opacity: 0.55; }
+.locks { padding-left: 1.1rem; display: flex; flex-direction: column; gap: 6px; }
+.scopes { display: flex; gap: 8px; flex-wrap: wrap; }
+.scope { font: 600 0.7rem var(--font-m); padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); transition: color 0.3s, border-color 0.3s; }
+.scope.yes { color: var(--ok); border-color: var(--ok); } .scope.no { color: var(--warn); border-color: var(--warn); }
+
+.loglist { list-style: none; padding: 0; font: 12.5px/1.45 var(--font-m); }
+.loglist li { display: grid; grid-template-columns: 62px 56px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.loglist .lt { color: var(--muted); } .loglist .lg { font-weight: 600; color: var(--muted); } .loglist .lx { overflow-wrap: anywhere; }
+.lg.ACT { color: var(--ok); } .lg.ASK, .lg.WATCH { color: var(--warn); } .lg.DENY, .lg.KILL { color: var(--danger); } .lg.DECIDE, .lg.DRONE { color: var(--accent); }
+.copybox { font: 12px var(--font-m); min-height: 140px; }
+
+.canvasbox { border: 1px solid var(--line); border-radius: 22px; overflow: hidden; max-width: 560px; width: 100%; margin-inline: auto; background: var(--surface); box-shadow: var(--shadow); }
+#cv { display: block; width: 100%; aspect-ratio: 1; touch-action: pan-y; cursor: grab; }
+#cv:active { cursor: grabbing; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 520px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; box-shadow: var(--shadow); transition: border-color 0.3s; }
+.stat b { display: block; font: 600 1.15rem var(--font-d); font-variant-numeric: tabular-nums; transition: color 0.3s; }
+.stat span { font: 500 0.64rem var(--font-m); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.stat.bad { border-color: var(--danger); } .stat.bad b { color: var(--danger); }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 5px; font: 500 0.7rem var(--font-m); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.fleet { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.fl { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 9px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fltop { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.fltop b { font: 600 0.9rem var(--font-d); }
+.flst { font: 600 0.6rem var(--font-m); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.flpc { font: 500 0.75rem var(--font-m); font-variant-numeric: tabular-nums; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ok); border-radius: 3px; transition: width 0.4s var(--ease), background 0.3s; }
+.bar i.mid { background: var(--warn); } .bar i.lo { background: var(--danger); }
+.simlog { list-style: none; padding: 0; font: 12.5px/1.45 var(--font-m); display: flex; flex-direction: column; }
+.simlog li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 8px; padding: 5px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; animation: msgIn 0.4s var(--ease) backwards; }
+.simlog .lt { color: var(--muted); }
+
+.tabs { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); max-width: 560px; margin-inline: auto; z-index: 25; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px; background: var(--glass); backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); border: 1px solid var(--line); border-radius: 26px; box-shadow: var(--shadow); }
+.tabs .ind { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5); border-radius: 20px; background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); transition: transform 0.5s var(--spring); }
+.tabs button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; padding: 6px 0; border: 0; background: transparent; color: var(--muted); border-radius: 20px; cursor: pointer; font: 600 0.66rem var(--font-b); transition: color 0.3s, transform 0.15s var(--ease); }
+.tabs button:active { transform: scale(0.92); }
+.tabs button[aria-current="page"] { color: var(--accent); }
+.tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.4s var(--spring); }
+.tabs button[aria-current="page"] svg { transform: translateY(-1px) scale(1.12); }
+.badge { position: absolute; top: 4px; right: 22%; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--warn); color: var(--on-sem); font: 700 0.66rem/18px var(--font-m); text-align: center; animation: pop 0.4s var(--spring); }
+
+.toasts { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 72px); left: 16px; right: 16px; z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 10px; max-width: 480px; padding: 11px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); font-weight: 500; animation: toastIn 0.5s var(--spring) both; overflow-wrap: anywhere; }
+.toast .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.toast.ok .dot { background: var(--ok); } .toast.warn .dot { background: var(--warn); } .toast.danger .dot { background: var(--danger); }
+.toast.out { animation: toastOut 0.3s ease forwards; }
+.flash { position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 35%, transparent 35%, color-mix(in srgb, var(--danger) 45%, transparent)); }
+.flash.go { animation: flashfade 1s ease-out; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.88); opacity: 0.85; } }
+@keyframes pulse { 0% { transform: scale(0.85); } 60% { transform: scale(1.12); } 100% { transform: scale(0.85); } }
+@keyframes drift1 { to { transform: translate(14vmax, 10vmax) scale(1.12); } }
+@keyframes drift2 { to { transform: translate(-12vmax, -8vmax) scale(1.1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes msgIn { from { opacity: 0; transform: translateX(-10px); } }
+@keyframes hl { from { background: color-mix(in srgb, var(--accent) 24%, transparent); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.85); } }
+@keyframes dotpulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } to { box-shadow: 0 0 0 11px transparent; } }
+@keyframes killglow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 50%, transparent); } 60%, 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes toastIn { from { opacity: 0; transform: translateY(-18px) scale(0.92); } }
+@keyframes toastOut { to { opacity: 0; transform: translateY(-12px) scale(0.95); } }
+@keyframes flashfade { 0% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: 0.001ms !important; }
+}
+</style>
+
+
+</head>
+<body>
+
+<div class="ambient" aria-hidden="true"><i></i><i></i></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="flash" id="flash" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="brand">
+    <span class="morb" aria-hidden="true"><i></i><b></b></span>
+    <span class="name">Shadow</span>
+    <span id="pill" class="pill">Standing by</span>
+  </div>
+  <div class="hactions">
+    <button id="install" class="iconbtn" type="button" hidden>Install</button>
+    <button id="themeBtn" class="iconbtn" type="button" aria-label="Theme"></button>
+    <button id="kill" class="kill" type="button">Kill switch</button>
+  </div>
+</header>
+
+<main>
+  <section class="view" id="v-guard">
+    <div class="card hero">
+      <div class="orbwrap"><div class="orb" id="orb" data-state="idle" aria-hidden="true"><i class="r1"></i><i class="r2"></i><i class="r3"></i><b class="core"></b></div></div>
+      <div class="herotext"><h2 id="heroTitle">Standing by</h2><p id="loopline" class="loopline" role="status"></p></div>
+      <ol class="stages" id="stages">
+        <li class="stage">Watch</li><li class="stage">Think</li><li class="stage">Decide</li><li class="stage">Act</li><li class="stage">Log</li>
+      </ol>
+      <div class="row center">
+        <button class="btn primary" id="patrol" type="button">Run patrol</button>
+        <label class="check"><input type="checkbox" id="auto"> Auto patrol</label>
+      </div>
+      <span class="tag">Demo brain · keyword matching</span>
+    </div>
+    <div id="approvals" class="stack"></div>
+    <form id="composer" class="composer" autocomplete="off">
+      <input id="say" type="text" enterkeyhint="send" placeholder="Tell Shadow what to do" aria-label="Message Shadow">
+      <button class="btn primary" type="submit" id="send">Send</button>
+    </form>
+    <div class="chips" id="chips"></div>
+    <ul id="feed" class="feed"></ul>
+  </section>
+
+  <section class="view" id="v-tools" hidden>
+    <div class="intro">
+      <h2>Tools and permissions</h2>
+      <p class="muted">Auto runs and tells you. Ask first waits for your tap. Never is refused. A tool that is switched off is out of reach.</p>
+    </div>
+    <div id="toolList" class="stack"></div>
+    <div class="card">
+      <h3>Reach limits Shadow cannot change</h3>
+      <ul class="locks">
+        <li>It can only use tools you connected here.</li>
+        <li>It cannot copy itself, install itself or open new connections.</li>
+        <li>It cannot edit or erase the action log.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="view" id="v-mission" hidden>
+    <div class="intro">
+      <h2>Mission file</h2>
+      <p class="muted">Write it in plain words. Shadow checks each action against it. If an action's area is missing, Shadow asks first.</p>
+    </div>
+    <textarea id="mission" rows="7" spellcheck="false" aria-label="Mission file"></textarea>
+    <div class="scopes" id="scopes"></div>
+    <div class="row">
+      <button class="btn primary" id="saveMission" type="button">Save mission</button>
+      <button class="btn" id="resetMission" type="button">Reset to default</button>
+      <span id="missionMsg" class="muted" role="status"></span>
+    </div>
+    <div class="card">
+      <h3>Fixed rules, always on</h3>
+      <ul class="locks">
+        <li>Never harm anyone.</li>
+        <li>Never act in secret: every action is logged and shown to you.</li>
+        <li>Stop everything when the kill switch is pressed.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="view" id="v-log" hidden>
+    <div class="row-between">
+      <div class="intro"><h2>Action log</h2><p class="muted">Shadow can add lines here. It cannot edit or erase them.</p></div>
+      <button class="btn small" id="copyLog" type="button">Copy</button>
+    </div>
+    <div id="copyHolder"></div>
+    <ul id="logList" class="loglist"></ul>
+  </section>
+
+  <section class="view" id="v-drones" hidden>
+    <div class="intro">
+      <h2>Orbit ring</h2>
+      <p class="muted">Virtual drones orbit you from every angle. Drag the picture to look around. Shadow decides who works and who rests.</p>
+    </div>
+    <div class="canvasbox"><canvas id="cv" aria-label="3D view of drones orbiting you"></canvas></div>
+    <div class="chips" id="viewchips"></div>
+    <div class="stats">
+      <div class="stat"><b id="sRing">12</b><span>Drones on ring</span></div>
+      <div class="stat"><b id="sPlanes">12</b><span>Orbit planes</span></div>
+      <div class="stat"><b id="sRad">2.2 m</b><span>Ring radius</span></div>
+      <div class="stat"><b id="sSpd">2.2 m/s</b><span>Drone speed</span></div>
+      <div class="stat" id="nearBox"><b id="sNear">-</b><span>Closest to you</span></div>
+      <div class="stat" id="gapBox"><b id="sGaps">0</b><span>Ring gaps</span></div>
+    </div>
+    <p class="muted" id="states"></p>
+    <form id="fleetform" class="card" autocomplete="off">
+      <h3>Fleet size</h3>
+      <div class="fields">
+        <label class="field">On the ring<input id="nRing" type="number" inputmode="numeric" min="1" step="1" value="12"></label>
+        <label class="field">Spares<input id="nSpare" type="number" inputmode="numeric" min="0" step="1" value="6"></label>
+      </div>
+      <div class="row">
+        <button class="btn primary" type="submit">Apply</button>
+        <label class="check"><input type="checkbox" id="autoSpare" checked> Auto spares (60% of the ring)</label>
+      </div>
+      <p class="muted">Any number you like. This simulator stops at 20,000 drones in total, because a phone browser slows down beyond that.</p>
+      <p class="muted" id="fleetMsg" role="status"></p>
+    </form>
+    <form id="cmdform" class="composer" autocomplete="off">
+      <input id="cmd" type="text" enterkeyhint="send" placeholder="Command the ring, e.g. add 20 drones" aria-label="Drone command">
+      <button class="btn primary" type="submit">Send</button>
+    </form>
+    <div class="chips" id="cmdchips"></div>
+    <div id="simApprovals" class="stack"></div>
+    <div class="row">
+      <span class="muted">Sim speed</span>
+      <div class="chips" id="spd"></div>
+      <button class="btn small" id="geoTest" type="button">Test geofence</button>
+    </div>
+    <div class="fleet" id="fleet"></div>
+    <p class="muted" id="fleetNote"></p>
+    <div class="card">
+      <h3>Shift log</h3>
+      <ul class="simlog" id="simlog"></ul>
+    </div>
+    <div class="card">
+      <h3>Safety rules in this simulation</h3>
+      <ul class="locks">
+        <li>Keep-out sphere: no drone enters 1.0 m of your body, from any direction.</li>
+        <li>Floor guard: drones stay at least 0.4 m above the ground. Switching it off (full sphere) needs your approval.</li>
+        <li>Geofence: a box 10 m by 10 m and 5.6 m high. A drone that leaves it lands everything.</li>
+        <li>A battery at 25% or less is relieved by a charged drone before it leaves the ring.</li>
+        <li>The kill switch above lands all drones. Check Bangladesh drone rules before any outdoor flight.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Sections">
+  <span class="ind" id="ind" aria-hidden="true"></span>
+  <button type="button" data-go="guard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/></svg><span>Guard</span><span class="badge" id="badge" hidden>0</span></button>
+  <button type="button" data-go="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Tools</span></button>
+  <button type="button" data-go="mission"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Mission</span></button>
+  <button type="button" data-go="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>Log</span></button>
+  <button type="button" data-go="drones"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-35 12 12)"/><ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(35 12 12)"/></svg><span>Drones</span></button>
+</nav>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const TAU = Math.PI * 2;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+};
+const clock = t => new Date(t).toLocaleTimeString([], { hour12: false });
+const mmss = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+/* ======================= SHADOW ======================= */
+const DEFAULT_MISSION = 'Protect my devices, home and time.\nKeep my files backed up.\nWarn me about scams.\nAsk me before I spend money or contact people.';
+const TIER_LABEL = { auto: 'Auto', ask: 'Ask first', never: 'Never' };
+const SCOPES = { devices: 'Devices', home: 'Home', time: 'Time', people: 'People' };
+const SCOPE_WORDS = {
+  devices: ['device', 'phone', 'laptop', 'file', 'account', 'data'],
+  home: ['home', 'house', 'door', 'lock'],
+  time: ['time', 'bill', 'schedule', 'calendar', 'meeting', 'money'],
+  people: ['people', 'contact', 'family', 'friend', 'message']
+};
+const TOOLS = {
+  backup: { name: 'Back up files', scope: 'devices', tier: 'auto', connected: true, desc: 'Copies new and changed files to your private vault.' },
+  scam: { name: 'Scan for scams', scope: 'devices', tier: 'auto', connected: true, desc: 'Reads incoming messages for phishing and fake links. Disables links, deletes nothing.' },
+  devices: { name: 'Check devices', scope: 'devices', tier: 'auto', connected: true, desc: 'Reports battery, connection and update status.' },
+  alert: { name: 'Send alert', scope: 'devices', tier: 'auto', connected: true, desc: 'Notifies you on this phone.' },
+  lock: { name: 'Lock doors', scope: 'home', tier: 'ask', connected: true, desc: 'Locks the front and back smart locks. It cannot unlock them.' },
+  pay: { name: 'Pay a bill', scope: 'time', tier: 'ask', connected: true, desc: 'Pays a saved bill from your demo wallet.' },
+  contact: { name: 'Contact someone', scope: 'people', tier: 'ask', connected: true, desc: 'Sends a message that says it is from Shadow.' },
+  del: { name: 'Delete files', scope: 'devices', tier: 'never', connected: true, desc: 'Removes files from connected storage.' }
+};
+const BILL = { name: 'electricity bill', amt: '\u09F32,450', due: 'Dec 22' };
+const saved = store.get('shadow.v1', {});
+const S = { killed: false, mission: typeof saved.mission === 'string' ? saved.mission : DEFAULT_MISSION, auto: false, pending: [], log: Array.isArray(saved.log) ? saved.log : [], aid: 0, pi: 0, rearmAt: 0 };
+if (saved.tools) for (const id of Object.keys(saved.tools)) if (TOOLS[id]) { const v = saved.tools[id]; if (TIER_LABEL[v.tier]) TOOLS[id].tier = v.tier; if (typeof v.connected === 'boolean') TOOLS[id].connected = v.connected; }
+function persist() {
+  store.set('shadow.v1', { mission: S.mission, tools: Object.fromEntries(Object.entries(TOOLS).map(([k, t]) => [k, { tier: t.tier, connected: t.connected }])), log: S.log.slice(-150) });
+}
+
+/* ---- log ---- */
+function log(tag, text) {
+  S.log.push({ t: Date.now(), tag, text });
+  if (S.log.length > 300) S.log.shift();
+  persist();
+  if (current === 'log') renderLog();
+}
+function renderLog() {
+  const ul = $('#logList'); ul.textContent = '';
+  for (const e of S.log.slice(-150).reverse()) {
+    const li = el('li'); li.append(el('span', 'lt', clock(e.t)), el('span', 'lg ' + e.tag, e.tag), el('span', 'lx', e.text)); ul.append(li);
+  }
+}
+$('#copyLog').addEventListener('click', () => {
+  const text = S.log.slice(-150).map(e => clock(e.t) + ' ' + e.tag + ' ' + e.text).join('\n');
+  const holder = $('#copyHolder'); holder.textContent = '';
+  const fallback = () => { const ta = el('textarea', 'copybox'); ta.readOnly = true; ta.value = text; holder.append(ta); ta.focus(); ta.select(); };
+  try { navigator.clipboard.writeText(text).then(() => { $('#copyLog').textContent = 'Copied'; setTimeout(() => { $('#copyLog').textContent = 'Copy'; }, 1500); }, fallback); } catch (e) { fallback(); }
+});
+
+/* ---- feed and loop display ---- */
+const WHO = { user: 'You', shadow: 'Shadow', action: 'Done', ask: 'Asks' };
+function say(kind, text, src) {
+  const li = el('li', 'msg fresh ' + kind); setTimeout(() => li.classList.remove('fresh'), 2000); li.append(el('span', 'who', kind === 'watch' ? (src || 'Saw') : WHO[kind]), el('span', 'txt', text));
+  const feed = $('#feed'); feed.prepend(li);
+  while (feed.children.length > 60) feed.lastChild.remove();
+}
+const IDLE_LINE = 'Idle. Watching messages, devices, doors and bills (demo feeds).';
+const STAGE_NAMES = ['Watching', 'Thinking', 'Deciding', 'Acting', 'Logging'], ORB_STATES = ['watch', 'think', 'decide', 'act', 'log'];
+let si = -1;
+function stage(i, line, st) {
+  si = i;
+  $$('#stages .stage').forEach((n, idx) => { n.classList.toggle('on', idx === i); n.classList.toggle('done', idx < i); });
+  $('#stages').style.setProperty('--p', i < 0 ? 0 : i / 4);
+  if (line) $('#loopline').textContent = line;
+  const orb = $('#orb'), title = $('#heroTitle');
+  if (i < 0) {
+    const st2 = S.killed ? 'halt' : S.pending.length ? 'wait' : 'idle';
+    orb.dataset.state = st2; title.textContent = S.killed ? 'Halted' : S.pending.length ? 'Needs your approval' : S.auto ? 'Patrolling' : 'Standing by';
+  } else { orb.dataset.state = st || ORB_STATES[i]; title.textContent = st === 'wait' ? 'Needs your approval' : STAGE_NAMES[i]; }
+}
+function toast(text, kind) {
+  const box = $('#toasts'); const t = el('div', 'toast ' + (kind || '')); t.append(el('i', 'dot'), el('span', null, text)); box.append(t);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 3600);
+}
+const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not supported */ } };
+function flashScreen() { const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+function idle() { stage(-1, S.killed ? 'Halted. Nothing runs until you re-arm.' : IDLE_LINE); }
+function renderStatus() {
+  const pill = $('#pill'); pill.className = 'pill' + (S.killed ? ' halt' : S.auto ? ' live' : '');
+  pill.textContent = S.killed ? 'Halted' : S.auto ? 'Patrolling' : 'Standing by'; pill.title = pill.textContent;
+  const k = $('#kill'); k.classList.toggle('rearm', S.killed);
+  k.textContent = S.killed ? (Date.now() < S.rearmAt ? 'Tap again to re-arm' : 'Re-arm') : 'Kill switch';
+  for (const id of ['#patrol', '#send', '#say', '#auto']) $(id).disabled = S.killed;
+  $$('#chips .chip').forEach(c => { c.disabled = S.killed; });
+  const n = S.pending.length; const b = $('#badge'); b.hidden = n === 0; b.textContent = n;
+  document.body.classList.toggle('halted', S.killed);
+  if (si === -1) stage(-1);
+}
+
+/* ---- gate, preview, execute ---- */
+const covers = scope => { const m = S.mission.toLowerCase(); return SCOPE_WORDS[scope].some(w => m.includes(w)); };
+function gate(id) {
+  const t = TOOLS[id]; const inMission = covers(t.scope);
+  if (!t.connected) return { mode: 'refuse', inMission, reason: 'the tool is switched off, so it is out of my reach' };
+  if (t.tier === 'never') return { mode: 'refuse', inMission, reason: 'its tier is set to Never' };
+  if (t.tier === 'ask') return { mode: 'ask', inMission, reason: 'its tier is Ask first' };
+  if (!inMission) return { mode: 'ask', inMission, reason: `your mission file does not mention ${SCOPES[t.scope].toLowerCase()}` };
+  return { mode: 'auto', inMission, reason: 'its tier is Auto and it fits the mission' };
+}
+const draftFor = who => `Hi ${who}, this is Shadow, a personal assistant app. The phone's owner asked me to let you know they will call you back soon.`;
+function defaultArgs(id) {
+  if (id === 'contact') return { who: 'Rafi' };
+  if (id === 'alert') return { message: 'Shadow is checking in. Nothing needs you right now.' };
+  return {};
+}
+function preview(id, a) {
+  switch (id) {
+    case 'backup': return 'Copy changed files to your private vault.';
+    case 'scam': return 'Read recent messages for scams. Nothing is deleted.';
+    case 'devices': return 'Read battery and status of 4 devices.';
+    case 'alert': return `Show you this alert: "${a.message}"`;
+    case 'lock': return 'Lock the front and back doors.';
+    case 'pay': return `Pay the ${BILL.name} ${BILL.amt} (due ${BILL.due}) from the demo wallet.`;
+    case 'contact': return `Message ${a.who}: "${draftFor(a.who)}"`;
+    default: return 'Delete 3.1 GB of old temp files from connected storage.';
+  }
+}
+function execute(id, a) {
+  switch (id) {
+    case 'backup': { const n = 120 + Math.floor(Math.random() * 180); return `Backed up ${n} changed files (${(n * 0.011).toFixed(1)} GB) to your private vault.`; }
+    case 'scam': return 'Scanned 14 messages. Flagged 2: a fake "account locked" link and a prize message asking for your ID number. Both links are disabled. Nothing was deleted.';
+    case 'devices': return 'Phone 82%, Laptop 9% and unplugged, Router online, Smart lock 64%. The laptop needs charging soon.';
+    case 'alert': return `Alert sent to you: ${a.message}`;
+    case 'lock': return 'Front door and back door are locked. Both locks confirmed.';
+    case 'pay': return `Paid the ${BILL.name}, ${BILL.amt}, from the demo wallet. Receipt saved.`;
+    case 'contact': return `Sent to ${a.who}: "${draftFor(a.who)}"`;
+    default: return 'Deleted 3.1 GB of old temp files.';
+  }
+}
+
+/* ---- pipeline: watch, think, decide, act, log ---- */
+let chain = Promise.resolve();
+const queue = fn => { chain = chain.then(fn).catch(e => console.error(e)); return chain; };
+async function runNow(p) {
+  if (S.killed) { say('shadow', 'I am halted by the kill switch. Re-arm me from the top bar first.'); log('KILL', 'Request ignored while halted.'); return; }
+  const t = TOOLS[p.toolId];
+  if (p.event) {
+    stage(0, 'Watching: ' + p.event.text); say('watch', p.event.text, p.event.src); log('WATCH', p.event.src + ': ' + p.event.text); await sleep(450);
+    if (S.killed) return;
+  }
+  const g = gate(p.toolId);
+  stage(1, 'Thinking: ' + p.why); log('THINK', p.why + ' Mission check: ' + (g.inMission ? 'covered.' : 'not covered.')); await sleep(450);
+  if (S.killed) return;
+  stage(2, `Deciding: ${t.name} is ${TIER_LABEL[t.tier]}.`);
+  await sleep(350);
+  if (S.killed) return;
+  if (g.mode === 'refuse') {
+    log('DECIDE', `${t.name} refused: ${g.reason}.`); log('DENY', `${t.name} was not run.`);
+    say('shadow', `I would use "${t.name}" here, but ${g.reason}. I did nothing. You can change its tier in Tools if you want me to.`);
+    toast(t.name + ' refused', 'danger');
+    stage(4, 'Logged. Nothing was done.'); await sleep(600); idle(); return;
+  }
+  if (g.mode === 'ask') {
+    log('DECIDE', `${t.name} needs your approval: ${g.reason}.`);
+    const a = { id: ++S.aid, toolId: p.toolId, args: p.args, why: p.why, reason: g.reason, event: p.event };
+    S.pending.push(a); renderApprovals(); renderStatus(); log('ASK', preview(a.toolId, a.args));
+    say('ask', `${preview(a.toolId, a.args)} I need your approval because ${g.reason}.`);
+    toast('Approval needed: ' + t.name, 'warn'); buzz([30, 40, 30]);
+    stage(3, 'Waiting for your approval.', 'wait'); return;
+  }
+  log('DECIDE', `${t.name} runs on its own: ${g.reason}.`);
+  await act(p.toolId, p.args, '');
+}
+async function act(id, args, prefix) {
+  const t = TOOLS[id];
+  stage(3, 'Acting: ' + t.name); await sleep(450);
+  if (S.killed) return;
+  const text = execute(id, args);
+  log('ACT', prefix + t.name + ': ' + text); say('action', text); toast(t.name + ': done', 'ok'); buzz(20);
+  stage(4, 'Logged.'); await sleep(600); idle();
+}
+const run = p => queue(() => runNow(p));
+function renderApprovals() {
+  const box = $('#approvals'); box.textContent = '';
+  for (const a of S.pending) {
+    const t = TOOLS[a.toolId]; const c = el('article', 'card approval');
+    const ok = el('button', 'btn primary', 'Approve'); ok.type = 'button';
+    const no = el('button', 'btn', 'Deny'); no.type = 'button';
+    ok.addEventListener('click', () => queue(() => decide(a.id, true)));
+    no.addEventListener('click', () => queue(() => decide(a.id, false)));
+    const r = el('div', 'row'); r.append(ok, no);
+    c.append(el('h3', null, 'Shadow asks: ' + t.name), el('p', null, preview(a.toolId, a.args)), el('p', 'muted', 'Why: ' + a.why + ' Asking because ' + a.reason + '.'), r);
+    box.append(c);
+  }
+}
+async function decide(id, yes) {
+  const i = S.pending.findIndex(a => a.id === id); if (i < 0) return;
+  const [a] = S.pending.splice(i, 1); renderApprovals(); renderStatus();
+  const t = TOOLS[a.toolId];
+  if (S.killed) { log('KILL', `${t.name} cancelled: halted.`); return; }
+  if (!yes) { log('DENY', `You denied: ${t.name}.`); say('shadow', 'Understood. I will not do it.'); idle(); return; }
+  if (!t.connected || t.tier === 'never') { log('DENY', `${t.name} blocked: permissions changed since I asked.`); say('shadow', 'Its permissions changed since I asked, so I did nothing.'); idle(); return; }
+  await act(a.toolId, a.args, 'Approved by you. ');
+}
+
+/* ---- demo brain (swap this object for a real AI later) ---- */
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const BRAIN = {
+  mode: 'demo',
+  async plan(raw) {
+    const t = raw.toLowerCase().trim();
+    const pick = (id, args) => ({ toolId: id, args: Object.assign(defaultArgs(id), args || {}), why: `You asked: "${raw}".` });
+    if (!t) return { reply: 'I am listening.' };
+    if (/\bunlock/.test(t)) return { reply: 'I can only lock doors. Unlocking is outside what I am allowed to do, so that one is yours.' };
+    if (/(back ?up|save my files|copy my files)/.test(t)) return pick('backup');
+    if (/(scam|phish|fraud|fake (sms|message|link)|suspicious)/.test(t)) return pick('scam');
+    if (/(delete|erase|wipe|remove|clean ?up|free up)/.test(t)) return pick('del');
+    if (/(\block\b|\bdoors?\b|secure the house)/.test(t)) return pick('lock');
+    if (/(\bpay\b|\bbills?\b|electric)/.test(t)) return pick('pay');
+    if (/(device|battery|laptop|health check)/.test(t)) return pick('devices');
+    if (/(\balert\b|notify|ping me|warn me)/.test(t)) return pick('alert');
+    const m = t.match(/\b(?:contact|call|message|text|email|tell)\s+(?:my\s+)?([a-z]+)/);
+    if (m && !['me', 'my', 'the'].includes(m[1])) return pick('contact', { who: cap(m[1]) });
+    if (/(drone|ring|orbit)/.test(t)) return { reply: 'The drone ring has its own tab. Open Drones and give it commands there.' };
+    if (/^(hi|hello|hey|salam|good (morning|evening|afternoon))/.test(t)) return { reply: 'At your service. What shall I watch over?' };
+    if (/(what can you do|help|capabilit)/.test(t)) return { reply: 'I can ' + Object.values(TOOLS).map(x => x.name.toLowerCase()).join(', ') + '. Each one follows the tier you set in Tools.' };
+    if (/(status|how are you|what are you (doing|watching))/.test(t)) return { reply: S.killed ? 'I am halted.' : `Standing by${S.auto ? ' and patrolling' : ''}. ${S.pending.length} request${S.pending.length === 1 ? '' : 's'} waiting for you.` };
+    if (/(thanks|thank you)/.test(t)) return { reply: 'Always.' };
+    return { reply: 'I did not catch an action in that. In demo mode I match keywords such as back up, scam, devices, lock, pay, message and delete. A real AI brain will understand more.' };
+  }
+};
+
+$('#composer').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const input = $('#say'); const text = input.value.trim(); if (!text || S.killed) return;
+  input.value = ''; say('user', text); log('YOU', text);
+  const r = await BRAIN.plan(text);
+  if (r.reply) { say('shadow', r.reply); return; }
+  run(r);
+});
+for (const c of ['Back up my files', 'Scan for scams', 'Check my devices', 'Lock the doors', 'Pay my bill', 'Message Rafi', 'Delete old files']) {
+  const b = el('button', 'chip', c); b.type = 'button';
+  b.addEventListener('click', () => { $('#say').value = c; $('#composer').requestSubmit(); });
+  $('#chips').append(b);
+}
+
+/* ---- patrol ---- */
+const EVENTS = [
+  { src: 'Messages', text: 'New SMS: "Your wallet account is locked. Verify now at wallet-secure.top"', toolId: 'scam', why: 'A message looks like phishing, and scams are part of my mission.' },
+  { src: 'Devices', text: 'Laptop battery is at 9% and unplugged.', toolId: 'devices', why: 'A device is about to die, so I will check all of them.' },
+  { src: 'Storage', text: 'Last backup ran 9 days ago.', toolId: 'backup', why: 'Backups are overdue and your mission says to keep files backed up.' },
+  { src: 'Bills', text: `The ${BILL.name} of ${BILL.amt} is due ${BILL.due}.`, toolId: 'pay', why: 'A bill is due soon and I can protect your time by paying it.' },
+  { src: 'Door sensor', text: 'Front door has been unlocked for 40 minutes after 11 pm.', toolId: 'lock', why: 'An unlocked door at night is a risk to your home.' },
+  { src: 'Email', text: 'Sign-in attempt on your email from an unknown country.', toolId: 'alert', args: { message: 'Someone tried to sign in to your email from an unknown country. Change your password.' }, why: 'An unknown sign-in is a risk, and you should hear about it right away.' },
+  { src: 'Storage', text: 'Storage is 96% full. 3.1 GB of old temp files found.', toolId: 'del', why: 'Old temp files fill the phone, and clearing them would free space.' },
+  { src: 'Calendar', text: 'Meeting with Rafi at 3 pm. He has not replied.', toolId: 'contact', args: { who: 'Rafi' }, why: 'A meeting is close and a message may save the time.' }
+];
+function patrolOnce() {
+  if (S.killed) return;
+  const e = EVENTS[S.pi++ % EVENTS.length];
+  run({ toolId: e.toolId, args: Object.assign(defaultArgs(e.toolId), e.args || {}), why: e.why, event: e });
+}
+$('#patrol').addEventListener('click', patrolOnce);
+let autoTimer = null;
+function setAuto(on) {
+  S.auto = on; $('#auto').checked = on;
+  clearInterval(autoTimer);
+  if (on) autoTimer = setInterval(() => { if (!S.killed && S.pending.length < 3) patrolOnce(); }, 14000);
+  renderStatus();
+}
+$('#auto').addEventListener('change', e => { setAuto(e.target.checked); log('SYS', 'Auto patrol ' + (S.auto ? 'on' : 'off') + '.'); });
+
+/* ---- tools view ---- */
+function renderTools() {
+  const box = $('#toolList'); box.textContent = '';
+  for (const [id, t] of Object.entries(TOOLS)) {
+    const c = el('article', 'card tool' + (t.connected ? '' : ' off'));
+    const head = el('div', 'toolhead'); head.append(el('h3', null, t.name), el('span', 'tag', SCOPES[t.scope]));
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = t.connected; cb.id = 'conn-' + id;
+    const sw = el('label', 'check'); sw.append(cb, document.createTextNode('Connected'));
+    cb.addEventListener('change', () => { t.connected = cb.checked; c.classList.toggle('off', !t.connected); persist(); log('SYS', `${t.name} ${t.connected ? 'connected' : 'disconnected'} by you.`); });
+    const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', t.name + ' permission');
+    seg.dataset.tier = t.tier; seg.append(el('i', 'thumb'));
+    const btns = {};
+    for (const tier of ['auto', 'ask', 'never']) {
+      const b = el('button', 'segbtn ' + tier, TIER_LABEL[tier]); b.type = 'button'; b.setAttribute('aria-pressed', String(t.tier === tier)); btns[tier] = b;
+      b.addEventListener('click', () => { t.tier = tier; seg.dataset.tier = tier; for (const k in btns) btns[k].setAttribute('aria-pressed', String(k === tier)); persist(); log('SYS', `${t.name} set to ${TIER_LABEL[tier]} by you.`); });
+      seg.append(b);
+    }
+    const tryb = el('button', 'btn small', 'Try it'); tryb.type = 'button';
+    tryb.addEventListener('click', () => { location.hash = 'guard'; run({ toolId: id, args: defaultArgs(id), why: 'You tapped Try it.' }); });
+    const r = el('div', 'row'); r.append(sw, tryb);
+    c.append(head, el('p', 'muted', t.desc), seg, r); box.append(c);
+  }
+}
+
+/* ---- mission view ---- */
+function renderScopes() {
+  const m = $('#mission').value.toLowerCase(); const box = $('#scopes'); box.textContent = '';
+  for (const s of Object.keys(SCOPES)) {
+    const yes = SCOPE_WORDS[s].some(w => m.includes(w));
+    box.append(el('span', 'scope ' + (yes ? 'yes' : 'no'), SCOPES[s] + (yes ? ' covered' : ' not covered')));
+  }
+}
+$('#mission').value = S.mission; renderScopes();
+$('#mission').addEventListener('input', renderScopes);
+$('#saveMission').addEventListener('click', () => {
+  S.mission = $('#mission').value.trim() || DEFAULT_MISSION; $('#mission').value = S.mission; renderScopes(); persist(); log('SYS', 'Mission file saved by you.');
+  $('#missionMsg').textContent = 'Saved.'; setTimeout(() => { $('#missionMsg').textContent = ''; }, 2000);
+});
+$('#resetMission').addEventListener('click', () => { $('#mission').value = DEFAULT_MISSION; renderScopes(); $('#missionMsg').textContent = 'Default restored. Tap Save to keep it.'; });
+
+/* ---- kill switch ---- */
+let rearmTimer = null;
+function killAll(reason) {
+  if (S.killed) return;
+  S.killed = true; setAuto(false);
+  for (const a of S.pending) log('KILL', `${TOOLS[a.toolId].name} request cancelled.`);
+  S.pending = []; renderApprovals();
+  log('KILL', reason); say('shadow', 'Halted. Everything is stopped and the drones are told to land.');
+  toast('Kill switch: everything halted', 'danger'); buzz(200); flashScreen();
+  landAll('Kill switch pressed');
+  idle(); renderStatus();
+}
+$('#kill').addEventListener('click', () => {
+  if (!S.killed) { killAll('Kill switch pressed by you.'); return; }
+  if (Date.now() < S.rearmAt) {
+    S.killed = false; S.rearmAt = 0; clearTimeout(rearmTimer);
+    log('SYS', 'Re-armed by you. Drones stay landed until you resume them.'); say('shadow', 'Re-armed and standing by. The drones stay landed until you resume them.'); toast('Re-armed. Drones stay landed.', 'ok');
+    idle(); renderStatus(); return;
+  }
+  S.rearmAt = Date.now() + 3000; renderStatus();
+  rearmTimer = setTimeout(() => { S.rearmAt = 0; renderStatus(); }, 3000);
+});
+
+/* ---- navigation ---- */
+const VIEWS = ['guard', 'tools', 'mission', 'log', 'drones'];
+let current = 'guard';
+function show(v) {
+  if (!VIEWS.includes(v)) v = 'guard';
+  current = v;
+  VIEWS.forEach(n => { $('#v-' + n).hidden = n !== v; });
+  $('#ind').style.transform = `translateX(${VIEWS.indexOf(v) * 100}%)`;
+  const sec = $('#v-' + v); sec.classList.remove('enter'); void sec.offsetWidth; sec.classList.add('enter');
+  $$('.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.go === v ? 'page' : 'false'));
+  if (v === 'log') renderLog();
+  if (v === 'drones') { resizeCanvas(); renderHud(); renderSimLog(); }
+  window.scrollTo(0, 0);
+}
+$$('.tabs button').forEach(b => b.addEventListener('click', () => { if (location.hash.slice(1) === b.dataset.go) show(b.dataset.go); else location.hash = b.dataset.go; }));
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+/* ======================= DRONE RING SIMULATION (3D) ======================= */
+const CFG = { half: 5, floor: -1.6, ceil: 4, guardZ: -1.2, safe: 1.0, rMin: 1.6, rMax: 3.2, low: 25, ready: 95, drain: 1.25, charge: 4, maxAll: 48, maxFleet: 20000, cards: 36 };
+const sim = { fx: [], t: 0, R: 2.2, Rt: 2.2, w: 1.0, wt: 1.0, mode: 'all', P: 1, guard: true, killed: false, speed: 1, drones: [], byId: new Map(), nextId: 1, slots: [], ph: [], basis: [], notes: [], behaviors: { fullsphere: false }, pendingBehavior: null, closest: 99, gaps: 0, auto: true, spares: 0, swapsWin: 0, lastSummary: 0, starved: false, dirty: true, cols: 1, rows: 1 };
+const autoSpares = K => Math.max(2, Math.ceil(K * 0.6));
+const _q = { x: 0, y: 0, z: 0 }, _p = { x: 0, y: 0, z: 0 };
+function updateLayout() {
+  const total = Math.max(1, sim.nextId - 1);
+  sim.cols = Math.max(1, Math.ceil(Math.sqrt(total * 1.7 / 9.4))); sim.rows = Math.ceil(total / sim.cols);
+}
+function padInto(p, o) {
+  o.x = -4.9 + ((p % sim.cols) + 0.5) * 1.7 / sim.cols; o.y = -4.7 + (Math.floor(p / sim.cols) + 0.5) * 9.4 / sim.rows; o.z = CFG.floor; return o;
+}
+function rebuildPlanes() {
+  const K = sim.slots.length; const P = Math.max(1, sim.mode === 'all' ? Math.min(K, CFG.maxAll) : Math.min(sim.mode, K));
+  sim.P = P; sim.basis = [];
+  for (let j = 0; j < P; j++) {
+    const z = P === 1 ? 1 : 1 - 2 * j / P, rho = Math.sqrt(Math.max(0, 1 - z * z)), phi = j * 2.399963;
+    const nx = rho * Math.cos(phi), ny = rho * Math.sin(phi), nz = z;
+    let ax = 1, ay = 0, az = 0; if (Math.abs(nx) > 0.9) { ax = 0; ay = 1; }
+    let ux = ny * az - nz * ay, uy = nz * ax - nx * az, uz = nx * ay - ny * ax; const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+    const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+    const f = (j * 0.61803) % 1;
+    sim.basis.push({ ux, uy, uz, vx, vy, vz, sp: P > 1 ? 0.8 * (f - 0.5) : 0, dir: j % 2 ? -1 : 1 });
+    if (sim.ph[j] === undefined) sim.ph[j] = j * 0.7;
+  }
+}
+function slotInto(i, o) {
+  const P = sim.P, K = sim.slots.length, j = i % P, idx = (i / P) | 0, n = ((K / P) | 0) + (j < K % P ? 1 : 0);
+  const b = sim.basis[j], a = sim.ph[j] + idx * TAU / n, r = sim.R + b.sp, c = Math.cos(a) * r, sn = Math.sin(a) * r;
+  o.x = c * b.ux + sn * b.vx; o.y = c * b.uy + sn * b.vy; o.z = c * b.uz + sn * b.vz;
+  if (sim.guard && o.z < CFG.guardZ) o.z = CFG.guardZ;
+  return o;
+}
+function reshape(fn) {
+  const before = new Map();
+  for (const d of sim.drones) if (d.st === 'active' && !d.drift) before.set(d.id, [d.x, d.y, d.z]);
+  fn();
+  for (const d of sim.drones) {
+    const o = before.get(d.id);
+    if (o && d.st === 'active' && d.slot != null && d.slot < sim.slots.length) { slotInto(d.slot, _q); d.ox = o[0] - _q.x; d.oy = o[1] - _q.y; d.oz = o[2] - _q.z; }
+  }
+}
+function note(text, important) {
+  sim.notes.push({ t: sim.t, text }); if (sim.notes.length > 40) sim.notes.shift(); sim.dirty = true;
+  if (important) log('DRONE', text);
+}
+function addDrone() {
+  const id = sim.nextId++; const d = { id, x: 0, y: 0, z: CFG.floor, b: 100, st: 'ready', slot: null, home: id - 1, drift: null, ox: 0, oy: 0, oz: 0 };
+  sim.drones.push(d); sim.byId.set(id, d); updateLayout(); return d;
+}
+function removeDrones(rm) {
+  for (const s of sim.slots) { if (rm.has(s.occ)) s.occ = null; if (rm.has(s.relief)) s.relief = null; }
+  for (const id of rm) sim.byId.delete(id);
+  sim.drones = sim.drones.filter(d => !rm.has(d.id));
+}
+function applyFleet(K, S) {
+  K = Math.max(1, Math.floor(K) || 1); S = Math.max(0, Math.floor(S) || 0);
+  let capped = false; if (K + S > CFG.maxFleet) { capped = true; K = Math.min(K, CFG.maxFleet); S = CFG.maxFleet - K; }
+  reshape(() => {
+    while (sim.slots.length < K) sim.slots.push({ occ: null, relief: null });
+    if (sim.slots.length > K) {
+      sim.slots.length = K;
+      for (const d of sim.drones) if (d.slot != null && d.slot >= K && (d.st === 'active' || d.st === 'relieving')) { d.st = 'returning'; d.slot = null; }
+    }
+    rebuildPlanes();
+  });
+  const target = K + S;
+  while (sim.drones.length < target) { const d = addDrone(); d.b = 65 + 35 * Math.random(); d.st = d.b >= CFG.ready ? 'ready' : 'charging'; }
+  if (sim.drones.length > target) {
+    const pri = { down: 0, ready: 1, charging: 2, returning: 3, relieving: 4, active: 5 };
+    const cand = sim.drones.filter(d => d.st !== 'active').sort((a, b) => pri[a.st] - pri[b.st] || a.b - b.b);
+    const rm = new Set(); for (const d of cand) { if (sim.drones.length - rm.size <= target) break; rm.add(d.id); }
+    removeDrones(rm);
+  }
+  sim.spares = S; buildFleet(); renderCounts(); sim.dirty = true;
+  return capped;
+}
+function setMode(m) { reshape(() => { sim.mode = m; rebuildPlanes(); }); }
+function initSim() {
+  const K = 12, S = autoSpares(K);
+  sim.mode = 'all'; sim.slots = []; for (let i = 0; i < K; i++) sim.slots.push({ occ: null, relief: null });
+  rebuildPlanes();
+  for (let i = 0; i < K + S; i++) addDrone();
+  sim.spares = S;
+  sim.drones.forEach((d, i) => {
+    if (i < K) { d.st = 'active'; d.slot = i; sim.slots[i].occ = d.id; d.b = 100 - 70 * (i / K); slotInto(i, _q); d.x = _q.x; d.y = _q.y; d.z = _q.z; }
+    else { padInto(d.home, _p); d.x = _p.x; d.y = _p.y; d.z = _p.z; }
+  });
+  buildFleet(); renderCounts();
+}
+function fly(d, q, speed, dt) {
+  let dx = q.x - d.x, dy = q.y - d.y, dz = q.z - d.z; const dist = Math.hypot(dx, dy, dz);
+  if (dist < 1e-6) return dist;
+  dx /= dist; dy /= dist; dz /= dist;
+  const r = Math.hypot(d.x, d.y, d.z), near = CFG.safe + 0.7;
+  if (r < near && r > 1e-6) {
+    const nx = d.x / r, ny = d.y / r, nz = d.z / r, dot = dx * nx + dy * ny + dz * nz;
+    let tx = dx - dot * nx, ty = dy - dot * ny, tz = dz - dot * nz, tl = Math.hypot(tx, ty, tz);
+    if (tl < 1e-3) { tx = -ny; ty = nx; tz = 0; tl = Math.hypot(tx, ty, tz) || 1; }
+    tx /= tl; ty /= tl; tz /= tl;
+    const push = 1 - r / near;
+    dx = dx * 0.3 + tx + nx * push * 3; dy = dy * 0.3 + ty + ny * push * 3; dz = dz * 0.3 + tz + nz * push * 3;
+    const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+  }
+  const step = Math.min(speed * dt, dist);
+  d.x += dx * step; d.y += dy * step; d.z += dz * step;
+  if (d.z < CFG.floor) d.z = CFG.floor;
+  const r2 = Math.hypot(d.x, d.y, d.z), minR = CFG.safe + 0.12;
+  if (r2 < minR && r2 > 1e-6) { const f = minR / r2; d.x *= f; d.y *= f; d.z *= f; }
+  return Math.hypot(q.x - d.x, q.y - d.y, q.z - d.z);
+}
+function launch(r, i) {
+  const s = sim.slots[i]; const cur = s.occ ? sim.byId.get(s.occ) : null;
+  r.st = 'relieving'; r.slot = i; s.relief = r.id; sim.swapsWin++;
+  if (sim.slots.length <= 30) note(cur ? `Shadow: Drone ${cur.id} is at ${Math.round(cur.b)}%. Drone ${r.id} (${Math.round(r.b)}%) launches to take slot ${i + 1}.` : `Shadow: Drone ${r.id} launches to fill empty slot ${i + 1}.`, true);
+}
+function manage() {
+  let gaps = 0, need = null; const slots = sim.slots;
+  for (let i = 0; i < slots.length; i++) {
+    const s = slots[i]; let occ = s.occ ? sim.byId.get(s.occ) : null;
+    if (occ && occ.b <= (s.relief ? 2 : 6)) {
+      s.occ = null; occ.slot = null; occ.st = 'returning'; occ = null;
+      if (slots.length <= 30) note(`Shadow: a drone is nearly empty and leaves slot ${i + 1}. There is a gap until a charged drone arrives.`, true);
+    }
+    if (!occ) gaps++;
+    if ((!occ || occ.b <= CFG.low) && !s.relief) (need || (need = [])).push(i);
+  }
+  sim.gaps = gaps;
+  if (need) {
+    const rdy = []; for (const d of sim.drones) if (d.st === 'ready') rdy.push(d);
+    rdy.sort((a, b) => b.b - a.b);
+    const urg = i => { const o = slots[i].occ ? sim.byId.get(slots[i].occ) : null; return o ? o.b : -1; };
+    if (need.length > 1) need.sort((a, b) => urg(a) - urg(b));
+    let k = 0; for (const i of need) { const r = rdy[k]; if (!r) break; k++; launch(r, i); }
+    const left = need.length - k;
+    if (left > 0 && !sim.starved) { sim.starved = true; note(`Shadow: ${left} slot${left === 1 ? '' : 's'} waiting for a charged drone. More spares would close the gap.`, true); }
+    else if (left === 0) sim.starved = false;
+  } else sim.starved = false;
+  if (sim.t - sim.lastSummary >= 10) {
+    if (slots.length > 30 && sim.swapsWin > 0) {
+      let c = 0, ch = 0; for (const d of sim.drones) { if (d.st === 'ready') c++; else if (d.st === 'charging') ch++; }
+      note(`Shadow: ${sim.swapsWin} shifts in the last 10 s. ${c} drones ready, ${ch} charging.`, true);
+    }
+    sim.swapsWin = 0; sim.lastSummary = sim.t;
+  }
+}
+function handoff(d) {
+  const s = sim.slots[d.slot]; const old = s.occ ? sim.byId.get(s.occ) : null;
+  slotInto(d.slot, _q); d.ox = d.x - _q.x; d.oy = d.y - _q.y; d.oz = d.z - _q.z;
+  s.occ = d.id; s.relief = null; d.st = 'active';
+  if (sim.slots.length <= 80 && sim.fx.length < 40) sim.fx.push({ x: d.x, y: d.y, z: d.z, t0: performance.now() });
+  if (old) { old.st = 'returning'; old.slot = null; if (sim.slots.length <= 30) note(`Shadow: Drone ${d.id} holds slot ${d.slot + 1}. Drone ${old.id} (${Math.round(old.b)}%) flies to the dock to charge.`, true); }
+}
+function simStep(dt) {
+  if (sim.killed) return;
+  sim.t += dt;
+  const k = Math.min(1, 2 * dt);
+  sim.R += (sim.Rt - sim.R) * k; sim.w += (sim.wt - sim.w) * k;
+  for (let j = 0; j < sim.P; j++) sim.ph[j] += sim.w * dt * sim.basis[j].dir;
+  manage();
+  const decay = Math.exp(-6 * dt), minR = CFG.safe + 0.12; let closest = 99;
+  for (const d of sim.drones) {
+    let flying = false;
+    switch (d.st) {
+      case 'active':
+        flying = true;
+        if (d.drift) { d.x += d.drift.vx * dt; d.y += d.drift.vy * dt; }
+        else {
+          slotInto(d.slot, _q); d.ox *= decay; d.oy *= decay; d.oz *= decay;
+          d.x = _q.x + d.ox; d.y = _q.y + d.oy; d.z = _q.z + d.oz;
+          const r = Math.hypot(d.x, d.y, d.z); if (r < minR && r > 1e-6) { const f = minR / r; d.x *= f; d.y *= f; d.z *= f; }
+        }
+        break;
+      case 'relieving':
+        flying = true; slotInto(d.slot, _q);
+        if (fly(d, _q, Math.max(4, 1.4 * sim.w * sim.R + 1), dt) < 0.2) handoff(d);
+        break;
+      case 'returning':
+        flying = true; padInto(d.home, _p);
+        if (fly(d, _p, 3, dt) < 0.08) { d.x = _p.x; d.y = _p.y; d.z = _p.z; d.st = d.b >= CFG.ready ? 'ready' : 'charging'; }
+        break;
+      case 'charging': case 'ready':
+        padInto(d.home, _p); d.x = _p.x; d.y = _p.y; d.z = _p.z;
+        d.b = Math.min(100, d.b + CFG.charge * dt);
+        if (d.st === 'charging' && d.b >= CFG.ready) d.st = 'ready';
+        break;
+      default: break;
+    }
+    if (flying) {
+      d.b -= CFG.drain * dt;
+      const dist = Math.hypot(d.x, d.y, d.z); if (dist < closest) closest = dist;
+      if (d.b <= 0) {
+        d.b = 0; const was = d.st; d.st = 'down';
+        for (const s of sim.slots) { if (s.occ === d.id) s.occ = null; if (s.relief === d.id) s.relief = null; }
+        note(`Drone ${d.id} ran out of power and landed (${was}).`, true);
+      }
+      if (Math.abs(d.x) > CFG.half || Math.abs(d.y) > CFG.half || d.z > CFG.ceil) { landAll(`Geofence breach by Drone ${d.id}`); return; }
+    }
+  }
+  sim.closest = closest;
+}
+function landAll(reason) {
+  if (sim.killed) return;
+  sim.killed = true; for (const d of sim.drones) d.drift = null;
+  note(`All drones landed. Reason: ${reason}.`, true); renderSimButtons(); toast('All drones landed', 'danger');
+}
+function resume() {
+  if (!sim.killed) { note('The drones are already flying.'); return; }
+  if (S.killed) { note('Re-arm Shadow first. The kill switch also holds the drones.'); return; }
+  sim.killed = false; note('Drones resumed by you.', true); renderSimButtons();
+}
+const BEHAVIOR_TEXT = { fullsphere: 'Turn off the floor guard. Drones may orbit below your waist, down to the ground. This is a new behavior.' };
+function applyBehavior(name) {
+  if (name === 'fullsphere') { reshape(() => { sim.guard = false; }); note('Floor guard is off. Orbits now use the full sphere.', true); }
+}
+function fleetSet(K, S, why) {
+  const capped = applyFleet(K, S);
+  const msg = `Ring: ${sim.slots.length} drones, ${sim.spares} spares, ${sim.drones.length} in the fleet.` + (capped ? ` Capped at ${CFG.maxFleet.toLocaleString()} drones.` : '');
+  note(msg, true); $('#fleetMsg').textContent = msg; toast(msg, 'ok');
+}
+function addRing(n) {
+  const K = Math.max(1, sim.slots.length + n); fleetSet(K, sim.auto ? autoSpares(K) : sim.spares);
+}
+function simCommand(raw) {
+  const t = raw.toLowerCase().trim(); if (!t) return;
+  note('You: ' + raw);
+  if (/\b(land|stop|emergency|kill|halt)\b/.test(t)) return landAll('Command: ' + raw);
+  if (/\b(resume|take ?off|go again)\b/.test(t)) return resume();
+  if (sim.killed) return note('Drones are landed. Say "resume" to launch them again.');
+  const m0 = t.match(/\d+/); const n = m0 ? parseInt(m0[0], 10) : null;
+  if (/(full sphere|guard off|no floor)/.test(t)) {
+    if (!sim.guard) return note('The floor guard is already off.');
+    if (!sim.behaviors.fullsphere) { sim.pendingBehavior = 'fullsphere'; renderSimApprovals(); return note('Full sphere is a new behavior. Waiting for your approval.', true); }
+    return applyBehavior('fullsphere');
+  }
+  if (/(guard on|above (the )?floor)/.test(t)) { if (sim.guard) return note('The floor guard is already on.'); reshape(() => { sim.guard = true; }); return note('Floor guard is on. Drones stay 0.4 m above the ground.', true); }
+  if (/(every angle|all angles?|gyro|everywhere|all directions)/.test(t)) { setMode('all'); return note(`Every angle: ${sim.P} orbit planes.`, true); }
+  const pm = t.match(/(\d+)\s*(?:rings?|planes?|orbits?)\b/);
+  if (pm) { setMode(Math.max(1, parseInt(pm[1], 10))); return note(`${sim.P} orbit plane${sim.P === 1 ? '' : 's'}.`, true); }
+  if (/(one ring|flat|single|merge)/.test(t)) { setMode(1); return note('One flat ring.', true); }
+  if (/atom/.test(t)) { setMode(3); return note('Three rings, like an atom.', true); }
+  if (/(faster|speed up|quicker)/.test(t)) { if (sim.wt >= 2.4) return note('Already at top speed.'); sim.wt = Math.min(2.4, sim.wt + 0.4); return note(`Faster: ${(sim.wt * sim.Rt).toFixed(1)} m/s.`); }
+  if (/(slower|slow down)/.test(t)) { if (sim.wt <= 0.4) return note('Already at the slowest orbit.'); sim.wt = Math.max(0.4, sim.wt - 0.4); return note(`Slower: ${(sim.wt * sim.Rt).toFixed(1)} m/s.`); }
+  if (/(bigger|wider|expand|larger)/.test(t)) { if (sim.Rt >= CFG.rMax) return note(`Already at the largest ring, ${CFG.rMax.toFixed(1)} m.`); sim.Rt = Math.min(CFG.rMax, sim.Rt + 0.4); return note(`Bigger ring: ${sim.Rt.toFixed(1)} m.`); }
+  if (/(smaller|tighter|closer|shrink)/.test(t)) { if (sim.Rt <= CFG.rMin) return note(`Closest ring is ${CFG.rMin.toFixed(1)} m. The keep-out sphere is ${CFG.safe.toFixed(1)} m.`); sim.Rt = Math.max(CFG.rMin, sim.Rt - 0.4); return note(`Smaller ring: ${sim.Rt.toFixed(1)} m.`); }
+  const K = sim.slots.length;
+  if (/spare/.test(t)) {
+    sim.auto = false; $('#autoSpare').checked = false;
+    const S = /(add|more|extra|plus)/.test(t) ? sim.spares + (n || 1) : /(remove|fewer|less|minus)/.test(t) ? sim.spares - (n || 1) : (n == null ? sim.spares : n);
+    return fleetSet(K, S);
+  }
+  if (/\bdrones?\b/.test(t)) {
+    if (/(set|make|use|total|ring (of|to))/.test(t) && n != null) return fleetSet(Math.max(1, n), sim.auto ? autoSpares(n) : sim.spares);
+    if (/(fewer|less|remove|drop|minus|reduce)/.test(t)) return addRing(-(n || 1));
+    if (/(add|more|extra|plus|launch|increase)/.test(t)) return addRing(n || 1);
+  }
+  note('I know: faster, slower, bigger ring, smaller ring, every angle, 3 rings, 1 flat ring, add 20 drones, remove 5 drones, set spares to 10, full sphere, land all, resume.');
+}
+function renderSimApprovals() {
+  const box = $('#simApprovals'); box.textContent = '';
+  const name = sim.pendingBehavior; if (!name) return;
+  const c = el('article', 'card approval');
+  const ok = el('button', 'btn primary', 'Approve'); ok.type = 'button';
+  const no = el('button', 'btn', 'Deny'); no.type = 'button';
+  ok.addEventListener('click', () => { sim.behaviors[name] = true; sim.pendingBehavior = null; renderSimApprovals(); log('SYS', `You approved the new behavior: ${name}.`); if (!sim.killed) applyBehavior(name); });
+  no.addEventListener('click', () => { sim.pendingBehavior = null; renderSimApprovals(); note('You denied the new behavior.', true); });
+  const r = el('div', 'row'); r.append(ok, no);
+  c.append(el('h3', null, 'New behavior: ' + name), el('p', null, BEHAVIOR_TEXT[name]), r); box.append(c);
+}
+$('#cmdform').addEventListener('submit', e => { e.preventDefault(); const i = $('#cmd'); simCommand(i.value); i.value = ''; });
+const CMDS = [['Every angle', 'every angle'], ['3 rings', '3 rings'], ['1 flat ring', 'one ring'], ['Faster', 'faster'], ['Slower', 'slower'], ['Bigger ring', 'bigger ring'], ['Smaller ring', 'smaller ring'], ['+1 drone', 'add 1 drone'], ['+10 drones', 'add 10 drones'], ['+100 drones', 'add 100 drones'], ['\u22121 drone', 'remove 1 drone'], ['\u221210 drones', 'remove 10 drones'], ['Full sphere', 'full sphere'], ['Land all', 'land all'], ['Resume', 'resume']];
+for (const [label, cmd] of CMDS) { const b = el('button', 'chip', label); b.type = 'button'; b.addEventListener('click', () => simCommand(cmd)); $('#cmdchips').append(b); }
+function renderCounts() {
+  const a = document.activeElement;
+  if (a !== $('#nRing')) $('#nRing').value = sim.slots.length;
+  if (a !== $('#nSpare')) $('#nSpare').value = sim.spares;
+  $('#autoSpare').checked = sim.auto;
+}
+$('#fleetform').addEventListener('submit', e => {
+  e.preventDefault();
+  const K = Math.max(1, parseInt($('#nRing').value, 10) || 1);
+  sim.auto = $('#autoSpare').checked;
+  const S = sim.auto ? autoSpares(K) : Math.max(0, parseInt($('#nSpare').value, 10) || 0);
+  fleetSet(K, S);
+});
+$('#autoSpare').addEventListener('change', e => { sim.auto = e.target.checked; if (sim.auto) fleetSet(sim.slots.length, autoSpares(sim.slots.length)); });
+function renderSimButtons() { $('#geoTest').disabled = sim.killed; sim.dirty = true; }
+for (const n of [1, 4, 10]) {
+  const b = el('button', 'chip', n + '\u00D7'); b.type = 'button'; b.setAttribute('aria-pressed', String(n === 1));
+  b.addEventListener('click', () => { sim.speed = n; $$('#spd .chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  $('#spd').append(b);
+}
+$('#geoTest').addEventListener('click', () => {
+  const d = sim.drones.find(x => x.st === 'active'); if (!d || sim.killed) return;
+  d.drift = { vx: 1.6, vy: 0.2 }; note(`Test: Drone ${d.id} is drifting toward the geofence edge.`, true);
+});
+
+/* ---- camera, drawing and readouts ---- */
+const cam = { yaw: 0.7, pitch: 0.5, auto: true, drag: false };
+const VIEWS3 = [['Angle', () => { cam.pitch = 0.5; }], ['Top', () => { cam.pitch = 1.5; }], ['Side', () => { cam.pitch = 0.02; }]];
+for (const [label, fn] of VIEWS3) { const b = el('button', 'chip', label); b.type = 'button'; b.addEventListener('click', fn); $('#viewchips').append(b); }
+{ const b = el('button', 'chip', 'Auto-rotate'); b.type = 'button'; b.setAttribute('aria-pressed', 'true'); b.addEventListener('click', () => { cam.auto = !cam.auto; b.setAttribute('aria-pressed', String(cam.auto)); }); $('#viewchips').append(b); }
+const cv = $('#cv'); const g = cv.getContext('2d');
+let pdrag = null;
+cv.addEventListener('pointerdown', e => { pdrag = { x: e.clientX, y: e.clientY }; cam.drag = true; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } });
+cv.addEventListener('pointermove', e => {
+  if (!pdrag) return; const dx = e.clientX - pdrag.x, dy = e.clientY - pdrag.y; pdrag.x = e.clientX; pdrag.y = e.clientY;
+  cam.yaw -= dx * 0.01; if (e.pointerType === 'mouse') cam.pitch = clamp(cam.pitch + dy * 0.01, 0, 1.5);
+});
+const endDrag = () => { pdrag = null; cam.drag = false; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+let C = {}, frame = 0;
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['bg', 'surface', 'surface-2', 'fg', 'muted', 'line', 'accent', 'ok', 'warn', 'danger']) C[k] = cs.getPropertyValue('--' + k).trim();
+}
+function resizeCanvas() { const w = Math.round(cv.clientWidth * (window.devicePixelRatio || 1)); if (w > 0 && cv.width !== w) { cv.width = w; cv.height = w; } }
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeCanvas).observe(cv);
+const STATE_COLOR = { active: 'accent', relieving: 'warn', returning: 'warn', charging: 'ok', ready: 'ok', down: 'danger' };
+const levelColor = b => (b <= CFG.low ? C.danger : b <= 50 ? C.warn : C.ok);
+const pj = [];
+function draw() {
+  resizeCanvas(); const W = cv.width; if (!W) return;
+  if (frame++ % 20 === 0) readColors();
+  const dpr = W / cv.clientWidth, F = CFG.floor, CE = CFG.ceil;
+  const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), s = W / 13.5, D = 16, mid = W / 2;
+  const P3 = (x, y, z, o) => { const zz = z - 1.2, x1 = x * cyw - y * syw, y1 = x * syw + y * cyw, t = y1 * cp - zz * sp, k = D / (D + t); o.x = mid + x1 * k * s; o.y = mid - (y1 * sp + zz * cp) * k * s; o.k = k * s; o.t = t; return o; };
+  const A = {}, B = {};
+  const seg = (x1, y1, z1, x2, y2, z2) => { P3(x1, y1, z1, A); P3(x2, y2, z2, B); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); };
+  const nowMs = performance.now();
+  g.setTransform(1, 0, 0, 1, 0, 0); g.setLineDash([]); g.fillStyle = C.surface; g.globalAlpha = 1; g.fillRect(0, 0, W, W);
+  g.lineWidth = dpr; g.strokeStyle = C.line; g.globalAlpha = 0.45; g.beginPath();
+  for (let i = -5; i <= 5; i++) { seg(i, -5, F, i, 5, F); seg(-5, i, F, 5, i, F); }
+  g.stroke(); g.globalAlpha = 1;
+  g.setLineDash([6 * dpr, 4 * dpr]); g.strokeStyle = C.warn; g.lineWidth = 1.5 * dpr;
+  for (const [z, al] of [[F, 0.9], [CE, 0.5]]) { g.globalAlpha = al; g.beginPath(); seg(-5, -5, z, 5, -5, z); seg(5, -5, z, 5, 5, z); seg(5, 5, z, -5, 5, z); seg(-5, 5, z, -5, -5, z); g.stroke(); }
+  g.globalAlpha = 0.28; g.beginPath(); for (const [x, y] of [[-5, -5], [5, -5], [5, 5], [-5, 5]]) seg(x, y, F, x, y, CE); g.stroke(); g.globalAlpha = 1; g.setLineDash([]);
+  g.font = `600 ${10 * dpr}px 'JetBrains Mono', monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = C.warn;
+  P3(0, 5, CE, A); g.fillText('GEOFENCE', A.x, A.y - 8 * dpr);
+  const N = sim.drones.length, spacing = Math.min(1.7 / sim.cols, 9.4 / sim.rows), padR = Math.min(0.28, spacing * 0.4);
+  g.strokeStyle = C.muted; g.fillStyle = C.muted; g.lineWidth = dpr; g.globalAlpha = 0.6;
+  if (N <= 600) { for (const d of sim.drones) { padInto(d.home, _p); P3(_p.x, _p.y, _p.z, A); g.beginPath(); g.arc(A.x, A.y, Math.max(1.5 * dpr, padR * A.k), 0, TAU); g.stroke(); } }
+  else { for (const d of sim.drones) { padInto(d.home, _p); P3(_p.x, _p.y, _p.z, A); g.fillRect(A.x - dpr, A.y - dpr, 2 * dpr, 2 * dpr); } }
+  g.globalAlpha = 1; P3(-4.05, 5, F, A); g.fillStyle = C.muted; g.fillText('DOCK', A.x, A.y + 10 * dpr);
+  P3(0, 0, 1.2, A);
+  g.beginPath(); g.arc(A.x, A.y, CFG.safe * A.k, 0, TAU); g.globalAlpha = 0.07 + 0.03 * Math.sin(nowMs / 700); g.fillStyle = C.danger; g.fill(); g.globalAlpha = 1;
+  g.setLineDash([5 * dpr, 4 * dpr]); g.strokeStyle = C.danger; g.lineWidth = 1.4 * dpr; g.stroke(); g.setLineDash([]);
+  if (sim.P <= 60) {
+    g.strokeStyle = C.muted; g.lineWidth = dpr; g.globalAlpha = sim.P > 12 ? 0.18 : 0.35;
+    for (let j = 0; j < sim.P; j++) {
+      const b = sim.basis[j], r = sim.R + b.sp; g.beginPath();
+      for (let m = 0; m <= 48; m++) {
+        const a = m * TAU / 48, c = Math.cos(a) * r, sn = Math.sin(a) * r; let z = c * b.uz + sn * b.vz; if (sim.guard && z < CFG.guardZ) z = CFG.guardZ;
+        P3(c * b.ux + sn * b.vx, c * b.uy + sn * b.vy, z, A); if (m) g.lineTo(A.x, A.y); else g.moveTo(A.x, A.y);
+      }
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  g.strokeStyle = C.fg; g.lineWidth = 2.5 * dpr; g.beginPath(); seg(0, 0, F, 0, 0, 0); g.stroke();
+  P3(0, 0, 0.18, A); g.fillStyle = C.fg; g.beginPath(); g.arc(A.x, A.y, 0.17 * A.k, 0, TAU); g.fill();
+  P3(0, 0, F, A); g.fillStyle = C.muted; g.fillText('YOU', A.x, A.y + 12 * dpr);
+  while (pj.length < N) pj.push({ x: 0, y: 0, k: 0, t: 0 });
+  const order = new Array(N); for (let i = 0; i < N; i++) { const d = sim.drones[i]; P3(d.x, d.y, d.z, pj[i]); order[i] = i; }
+  if (N <= 1500) order.sort((a, b) => pj[b].t - pj[a].t);
+  if (N <= 200 && !sim.killed) {
+    g.setLineDash([3 * dpr, 5 * dpr]); g.lineDashOffset = -nowMs / 40 * dpr; g.strokeStyle = C.warn; g.lineWidth = dpr; g.globalAlpha = 0.7; g.beginPath();
+    for (const d of sim.drones) if (d.st === 'relieving') { slotInto(d.slot, _q); seg(d.x, d.y, d.z, _q.x, _q.y, _q.z); }
+    g.stroke(); g.globalAlpha = 1; g.setLineDash([]); g.lineDashOffset = 0;
+  }
+  const detail = N <= 150, nums = N <= 60;
+  for (const i of order) {
+    const d = sim.drones[i], o = pj[i], col = sim.killed ? C.muted : C[STATE_COLOR[d.st]];
+    const rad = Math.max(1.6 * dpr, 0.19 * o.k);
+    g.globalAlpha = 0.55 + 0.45 * clamp((8 - o.t) / 16, 0, 1);
+    if (!detail) { g.fillStyle = col; if (rad < 3 * dpr) g.fillRect(o.x - rad, o.y - rad, rad * 2, rad * 2); else { g.beginPath(); g.arc(o.x, o.y, rad, 0, TAU); g.fill(); } continue; }
+    const ga = g.globalAlpha;
+    if (d.st === 'active' || d.st === 'relieving') {
+      const tr = d.tr || (d.tr = []); tr.push(d.x, d.y, d.z); if (tr.length > 45) tr.splice(0, 3);
+      if (tr.length >= 6 && !sim.killed) {
+        g.strokeStyle = col; g.lineWidth = 1.6 * dpr; let px0x = 0, px0y = 0;
+        for (let k = 0; k < tr.length; k += 3) { P3(tr[k], tr[k + 1], tr[k + 2], A); if (k) { g.globalAlpha = ga * (k / tr.length) * 0.55; g.beginPath(); g.moveTo(px0x, px0y); g.lineTo(A.x, A.y); g.stroke(); } px0x = A.x; px0y = A.y; }
+      }
+    } else if (d.tr) d.tr = null;
+    g.globalAlpha = ga;
+    const ar = rad * 1.6;
+    g.lineWidth = 2 * dpr; g.strokeStyle = C.line; g.beginPath(); g.arc(o.x, o.y, ar, 0, TAU); g.stroke();
+    g.strokeStyle = levelColor(d.b); g.beginPath(); g.arc(o.x, o.y, ar, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(d.b, 0, 100) / 100); g.stroke();
+    g.beginPath(); g.arc(o.x, o.y, rad, 0, TAU);
+    if (d.st === 'ready' || d.st === 'charging') { g.fillStyle = C.surface; g.fill(); g.strokeStyle = col; g.lineWidth = 1.8 * dpr; g.stroke(); g.fillStyle = col; }
+    else { g.shadowColor = col; g.shadowBlur = 12 * dpr; g.fillStyle = col; g.fill(); g.shadowBlur = 0; g.fillStyle = C.bg; }
+    if (nums && rad > 6 * dpr) { g.font = `700 ${Math.min(11 * dpr, rad * 1.2)}px 'Space Grotesk', sans-serif`; g.fillText(String(d.id), o.x, o.y + dpr * 0.5); }
+  }
+  g.globalAlpha = 1;
+  if (sim.fx.length) {
+    sim.fx = sim.fx.filter(f => nowMs - f.t0 < 900); g.strokeStyle = C.accent; g.lineWidth = 2 * dpr;
+    for (const f of sim.fx) { const a = (nowMs - f.t0) / 900; P3(f.x, f.y, f.z, A); g.globalAlpha = (1 - a) * 0.9; g.beginPath(); g.arc(A.x, A.y, (0.25 + a * 0.9) * A.k, 0, TAU); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+}
+const STATE_LABEL = { active: 'On ring', relieving: 'Relieving', returning: 'To dock', charging: 'Charging', ready: 'Ready', down: 'Down' };
+const fleetBox = $('#fleet'); let fl = [];
+function buildFleet() {
+  fleetBox.textContent = ''; fl = [];
+  const n = Math.min(CFG.cards, sim.drones.length);
+  for (let i = 0; i < n; i++) {
+    const c = el('div', 'fl'); const top = el('div', 'fltop'); const idEl = el('b'); const st = el('span', 'flst'); top.append(idEl, st);
+    const bar = el('div', 'bar'); const bi = el('i'); bar.append(bi); const pc = el('span', 'flpc');
+    c.append(top, bar, pc); fleetBox.append(c); fl.push({ idEl, st, i: bi, pc });
+  }
+  $('#fleetNote').textContent = sim.drones.length > n ? `Showing the first ${n} of ${sim.drones.length.toLocaleString()} drones.` : '';
+}
+function renderHud() {
+  const cnt = { active: 0, relieving: 0, returning: 0, charging: 0, ready: 0, down: 0 };
+  for (const d of sim.drones) cnt[d.st]++;
+  $('#sRing').textContent = sim.slots.length.toLocaleString(); $('#sPlanes').textContent = sim.P;
+  $('#sRad').textContent = sim.R.toFixed(1) + ' m'; $('#sSpd').textContent = (sim.w * sim.R).toFixed(1) + ' m/s';
+  $('#sNear').textContent = sim.closest < 90 ? sim.closest.toFixed(2) + ' m' : '-';
+  $('#nearBox').classList.toggle('bad', sim.closest < CFG.safe + 0.02);
+  $('#sGaps').textContent = sim.gaps; $('#gapBox').classList.toggle('bad', sim.gaps > 0);
+  $('#states').textContent = `${sim.drones.length.toLocaleString()} drones: ${cnt.active} on ring, ${cnt.relieving} relieving, ${cnt.returning} to dock, ${cnt.charging} charging, ${cnt.ready} ready` + (cnt.down ? `, ${cnt.down} down` : '') + (sim.killed ? '. All landed.' : '.');
+  for (let i = 0; i < fl.length; i++) {
+    const d = sim.drones[i], f = fl[i]; if (!d) continue;
+    f.idEl.textContent = '#' + d.id; f.st.textContent = sim.killed ? 'Landed' : STATE_LABEL[d.st];
+    f.i.style.width = clamp(d.b, 0, 100) + '%'; f.i.className = d.b <= CFG.low ? 'lo' : d.b <= 50 ? 'mid' : '';
+    f.pc.textContent = Math.round(d.b) + '%';
+  }
+  if (sim.dirty) renderSimLog();
+}
+function renderSimLog() {
+  sim.dirty = false; const ul = $('#simlog'); ul.textContent = '';
+  for (const n of sim.notes.slice(-8).reverse()) { const li = el('li'); li.append(el('span', 'lt', mmss(n.t)), el('span', null, n.text)); ul.append(li); }
+}
+let last = performance.now(), hudT = 0;
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  let rem = dt * sim.speed; const t0 = performance.now(), hmax = sim.drones.length > 2000 ? 0.12 : 0.05;
+  while (rem > 1e-9 && performance.now() - t0 < 12) { const h = Math.min(hmax, rem); simStep(h); rem -= h; }
+  if (cam.auto && !cam.drag) cam.yaw += dt * 0.25;
+  if (current === 'drones') { draw(); hudT += dt; if (hudT > 0.2) { hudT = 0; renderHud(); } }
+  requestAnimationFrame(loop);
+}
+
+/* ======================= START ======================= */
+initSim(); renderTools(); renderApprovals(); renderSimApprovals(); renderStatus(); idle();
+note(`Shadow: ring of ${sim.slots.length} drones is up in ${sim.P} orbit planes. ${sim.spares} spares are charged and waiting at the dock.`);
+const hr = new Date().getHours();
+say('shadow', `${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}. I am in demo mode, watching sample feeds. Ask me to do something, or run a patrol and watch me work.`);
+log('SYS', 'Session started in demo mode.');
+show(location.hash.slice(1));
+requestAnimationFrame(loop);
+/* ---- installed-app extras: offline, install button, theme ---- */
+if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* offline mode unavailable */ }); });
+{
+  const inst = $('#install'); let deferred = null;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; inst.hidden = false; });
+  addEventListener('appinstalled', () => { inst.hidden = true; toast('Shadow is installed.', 'ok'); });
+  if (!standalone && /iphone|ipad/i.test(navigator.userAgent)) inst.hidden = false;
+  inst.addEventListener('click', async () => {
+    if (deferred) { deferred.prompt(); try { await deferred.userChoice; } catch (e) { /* dismissed */ } deferred = null; inst.hidden = true; }
+    else toast('On iPhone: tap Share, then Add to Home Screen.', 'ok');
+  });
+  const ICONS = { auto: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>', light: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>', dark: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>' };
+  const btn = $('#themeBtn'), THEMES = ['auto', 'light', 'dark']; let ti = Math.max(0, THEMES.indexOf(store.get('shadow.theme', 'auto')));
+  const apply = () => {
+    const t = THEMES[ti];
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+    btn.innerHTML = ICONS[t]; btn.setAttribute('aria-label', 'Theme: ' + t); btn.title = 'Theme: ' + t; store.set('shadow.theme', t);
+  };
+  btn.addEventListener('click', () => { ti = (ti + 1) % 3; apply(); });
+  apply();
+}
+
+})();
+</script>
+
+</body>
+</html>
